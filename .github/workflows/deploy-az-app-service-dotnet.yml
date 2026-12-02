@@ -142,17 +142,17 @@ jobs:
           echo "Install dotnet-ef tool for .NET ${{ inputs.dotnet_version }} in $RUNNER_TEMP/ef"
           dotnet tool install dotnet-ef --tool-path "$RUNNER_TEMP/ef" --version "${{ inputs.dotnet_version }}.*"
 
-          echo "🔧 Applying EF Core migrations..."
-
           if [ -z "$Database__RootCertificatePem" ]; then
             unset Database__RootCertificatePem
             echo "ℹ️ No root certificate provided, connecting without a custom root certificate."
-            dotnet ef database update --no-build --configuration Release --framework ${{ env.FRAMEWORK_VERSION }}
           else
             echo "🔐 Root certificate provided, using Database__RootCertificatePem."
             printf '%s\n' "$Database__RootCertificatePem" > "$RUNNER_TEMP/db-root-ca.pem"
-            dotnet ef database update --no-build --configuration Release --framework ${{ env.FRAMEWORK_VERSION }} --connection "${ConnectionStrings__MigrationConnection%;};Root Certificate=$RUNNER_TEMP/db-root-ca.pem"
+            ConnectionStrings__MigrationConnection="${ConnectionStrings__MigrationConnection%;};Root Certificate=$RUNNER_TEMP/db-root-ca.pem"
           fi
+
+          echo "🔧 Applying EF Core migrations..."
+          "$RUNNER_TEMP/ef/dotnet-ef" database update --no-build --configuration Release --framework ${{ env.FRAMEWORK_VERSION }}
 
           echo "✅ EF Core migrations applied."
 
