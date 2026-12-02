@@ -125,14 +125,6 @@ jobs:
           dotnet publish --configuration Release --output ./output -f ${{ env.FRAMEWORK_VERSION }}
           popd
 
-      - name: Install dotnet-ef tool
-        if: inputs.handle_ef_migrations == true
-        shell: bash
-        run: |
-          dotnet tool update --global dotnet-ef --version "${{ inputs.dotnet_version }}.*" \
-            || dotnet tool install --global dotnet-ef --version "${{ inputs.dotnet_version }}.*"
-          echo "$HOME/.dotnet/tools" >> "$GITHUB_PATH"
-
       - name: Apply EF Core Migrations
         if: inputs.handle_ef_migrations == true
         shell: bash
@@ -145,6 +137,10 @@ jobs:
             echo "❌ handle_ef_migrations is true but the ConnectionStrings__MigrationConnection secret is empty."
             exit 1
           fi
+
+          # Job-local install: --global breaks when repos on different .NET versions share this runner
+          echo "Install dotnet-ef tool for .NET ${{ inputs.dotnet_version }} in $RUNNER_TEMP/ef"
+          dotnet tool install dotnet-ef --tool-path "$RUNNER_TEMP/ef" --version "${{ inputs.dotnet_version }}.*"
 
           echo "🔧 Applying EF Core migrations..."
 
