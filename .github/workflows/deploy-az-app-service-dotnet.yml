@@ -146,15 +146,18 @@ jobs:
             exit 1
           fi
 
+          echo "🔧 Applying EF Core migrations..."
+
           if [ -z "$Database__RootCertificatePem" ]; then
             unset Database__RootCertificatePem
             echo "ℹ️ No root certificate provided, connecting without a custom root certificate."
+            dotnet ef database update --no-build --configuration Release --framework ${{ env.FRAMEWORK_VERSION }}
           else
             echo "🔐 Root certificate provided, using Database__RootCertificatePem."
+            printf '%s\n' "$Database__RootCertificatePem" > "$RUNNER_TEMP/db-root-ca.pem"
+            dotnet ef database update --no-build --configuration Release --framework ${{ env.FRAMEWORK_VERSION }} --connection "${ConnectionStrings__MigrationConnection%;};Root Certificate=$RUNNER_TEMP/db-root-ca.pem"
           fi
 
-          echo "🔧 Applying EF Core migrations..."
-          dotnet ef database update --no-build --configuration Release --framework ${{ env.FRAMEWORK_VERSION }}
           echo "✅ EF Core migrations applied."
 
       - name: Run Azure Functions Action
