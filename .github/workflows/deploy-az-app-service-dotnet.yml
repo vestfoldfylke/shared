@@ -132,7 +132,6 @@ jobs:
         env:
           ConnectionStrings__MigrationConnection: ${{ secrets.db_connection_string }}
           Database__RootCertificatePem: ${{ secrets.db_root_certificate }}
-          Database__Timeout__Seconds: 300
         run: |
           if [ -z "$ConnectionStrings__MigrationConnection" ]; then
             echo "❌ handle_ef_migrations is true but the db_connection_string secret is empty."
@@ -143,16 +142,19 @@ jobs:
           echo "Install dotnet-ef tool for .NET ${{ inputs.dotnet_version }} in $RUNNER_TEMP/ef"
           dotnet tool install dotnet-ef --tool-path "$RUNNER_TEMP/ef" --version "${{ inputs.dotnet_version }}.*"
 
-          # Shared migration defaults: fail fast instead of blocking the app on locks, allow slow statements
-          ConnectionStrings__MigrationConnection="${ConnectionStrings__MigrationConnection%;};Command Timeout=${Database__Timeout__Seconds};Options=-c lock_timeout=10s"
+          # Shared migration defaults: fail fast instead of blocking the app on locks, allow slow statements.
+          # Command Timeout must stay below the step's timeout-minutes.
+          COMMAND_TIMEOUT_SECONDS=300
+          ConnectionStrings__MigrationConnection="${ConnectionStrings__MigrationConnection%;};Command Timeout=${COMMAND_TIMEOUT_SECONDS};Options=-c lock_timeout=10s"
 
           if [ -z "$Database__RootCertificatePem" ]; then
             unset Database__RootCertificatePem
             echo "ℹ️ No root certificate provided, connecting without a custom root certificate."
           else
             echo "🔐 Root certificate provided, using Database__RootCertificatePem."
+            # Npgsql's "Root Certificate" expects a file path, not PEM content. RUNNER_TEMP is wiped after the job.
             printf '%s\n' "$Database__RootCertificatePem" > "$RUNNER_TEMP/db-root-ca.pem"
-            ConnectionStrings__MigrationConnection="${ConnectionStrings__MigrationConnection%;};Root Certificate=$RUNNER_TEMP/db-root-ca.pem"
+            ConnectionStrings__MigrationConnection="${ConnectionStrings__MigrationConnection%;};Root Certificate=${RUNNER_TEMP}/db-root-ca.pem"
           fi
 
           echo "🔧 Applying EF Core migrations..."
